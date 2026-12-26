@@ -41,6 +41,29 @@ _FRONTEND_KEYWORDS = [
     "web前端",
 ]
 
+_AIGC_KEYWORDS = [
+    "aigc",
+    "ai视频",
+    "ai 视频",
+    "ai video",
+    "ai短剧",
+    "短剧",
+    "视频生成",
+    "文生视频",
+    "图生视频",
+    "text-to-video",
+    "image-to-video",
+    "sora",
+    "runway",
+    "kling",
+    "可灵",
+    "即梦",
+    "comfyui",
+    "stable diffusion",
+    "ai漫剧",
+    "分镜",
+]
+
 _REMOTE_KEYWORDS = [
     "remote",
     "work from home",
@@ -70,6 +93,9 @@ class AutoApplyService:
         self.resume_zh_candidates = [
             self.repo_root / "xiaolin.fang-zh.docx",
             self.repo_root / "Xiaolin.Fang-zh.docx",
+        ]
+        self.resume_aigc_candidates = [
+            self.repo_root / "xiaolin.fang-aigc-zh.docx",
         ]
         self.resume_en_candidates = [
             self.repo_root / "xiaolin.fang-en.docx",
@@ -127,12 +153,28 @@ class AutoApplyService:
                 job.source_published_text or "",
             ]
         )
+        if self.is_aigc_job(job):
+            aigc = self._pick_existing(self.resume_aigc_candidates)
+            if aigc:
+                return aigc
         if self._has_chinese(text):
             return self._pick_existing(self.resume_zh_candidates) or self._pick_existing(self.resume_en_candidates)
         return self._pick_existing(self.resume_en_candidates) or self._pick_existing(self.resume_zh_candidates)
 
+    def is_aigc_job(self, job: Job) -> bool:
+        text = " ".join(
+            [
+                (job.title or "").lower(),
+                (job.summary or "").lower(),
+                (str(job.skills) if job.skills else "").lower(),
+            ]
+        )
+        return any(k in text for k in _AIGC_KEYWORDS)
+
     def _pick_resume_language(self, resume_path: Path) -> str:
         name = resume_path.name.lower()
+        if "aigc" in name:
+            return "zh"
         if "-zh" in name:
             return "zh"
         if "-en" in name:
@@ -346,7 +388,7 @@ class AutoApplyService:
         )
         has_frontend = any(k in text for k in _FRONTEND_KEYWORDS)
         has_remote = bool(job.is_remote) or any(k in text for k in _REMOTE_KEYWORDS)
-        return has_frontend and has_remote
+        return (has_frontend and has_remote) or self.is_aigc_job(job)
 
     async def _load_job_cookies(self, job: Job) -> list[dict]:
         if not job.website_source_id:
